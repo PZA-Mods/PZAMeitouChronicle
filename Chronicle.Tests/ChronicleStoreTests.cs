@@ -137,4 +137,37 @@ public sealed class ChronicleStoreTests
         Assert.NotNull(bio);
         Assert.Equal("Cyber-Beep", bio!.Epithet);
     }
+
+    [Fact]
+    public void HistoricalContext_Counts_Prior_Events_And_Formats_Ordinal_Callbacks()
+    {
+        using var store = ChronicleStore.OpenInMemory();
+        store.UpsertEvents([
+            new ChronicleEvent("dl:1", "territory", 24.0, 2, "dustlife", "siege_began", "town:stack", "Stack", "shek", "holy_nation", "", 2, 0, "", "First siege of Stack"),
+            new ChronicleEvent("dl:2", "territory", 96.0, 5, "dustlife", "siege_began", "town:stack", "Stack", "shek", "holy_nation", "", 3, 0, "", "Second siege of Stack"),
+            new ChronicleEvent("sl:1", "economy", 120.0, 6, "supplylines", "famine", "town:stack", "Stack", "holy_nation", "", "", 2, 50, "food", "Famine at Stack")
+        ]);
+
+        var ctx = store.QueryHistoricalContext("town:stack", null, "war.siege");
+        Assert.Equal(2, ctx.PriorSieges);
+        Assert.Equal(1, ctx.PriorFamines);
+        Assert.Equal("3rd Siege of Stack", ctx.CallbackHint);
+        Assert.Equal("Famine at Stack", ctx.LastMajorEvent);
+    }
+
+    [Fact]
+    public void HallOfFame_CompoundKeys_Isolate_Forked_Playthroughs()
+    {
+        var hall = HallOfFameStore.CreateInMemory();
+        var run1 = new LegendRecord("seed-a:lasting:7", "seed-a", "lasting:7", "Beep", "Cyber-Beep", "player", "Legend", 120, 40, 15, 25, 890, 50, 145, "Bugmaster", false, 88, "Strongest warrior", ["Cyber-Beep"]);
+        var run2 = new LegendRecord("seed-b:lasting:7", "seed-b", "lasting:7", "Kang", "Iron", "player", "Champion", 90, 30, 10, 20, 520, 30, 110, "Inquisitor", true, 64, "Held the gate", []);
+
+        Assert.True(hall.UpsertLegend(run1));
+        Assert.True(hall.UpsertLegend(run2));
+
+        var legends = hall.QueryLegends(10);
+        Assert.Equal(2, legends.Count);
+        Assert.Equal("Beep", legends[0].Name); // highest Merit first
+        Assert.Equal("Kang", legends[1].Name);
+    }
 }

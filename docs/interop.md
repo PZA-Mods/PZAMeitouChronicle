@@ -40,6 +40,9 @@ All methods use plain .NET primitives (`string`, `int`, `long`, `double`, `bool`
 - `IReadOnlyList<IReadOnlyDictionary<string, object>> TopBiographies(int limit = 20, bool playerOnly = false)`
 - `IReadOnlyList<IReadOnlyDictionary<string, object>> Squads(string? faction = null, bool activeOnly = false, int limit = 50)`
 - `IReadOnlyList<IReadOnlyDictionary<string, object>> EconomyTrend(string nodeId, int limit = 30)`
+- `IReadOnlyDictionary<string, object> HistoricalContext(string? nodeId, string? factionKey = null, string? kindHint = null)` *(v4 — returns `PriorSieges`, `PriorFalls`, `PriorFamines`, `PriorRaids`, `PriorBattles`, `LastMajorEvent`, `CallbackHint` e.g. `"2nd Siege of Stack"`)*
+- `bool ExportLegend(string characterName, string epitaph = "")` *(v4 — exports to cross-save Hall of Fame `universe.db`)*
+- `IReadOnlyList<IReadOnlyDictionary<string, object>> Legends(int limit = 20, string? faction = null)` *(v4 — reads cross-save Hall of Fame)*
 
 ---
 

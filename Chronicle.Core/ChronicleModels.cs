@@ -169,3 +169,12 @@ public sealed record ChronicleStats(
     long Biographies,
     long Squads,
     long DroppedWrites);
+
+public sealed record HistoricalContextRecord(
+    int PriorSieges,
+    int PriorFalls,
+    int PriorFamines,
+    int PriorRaids,
+    int PriorBattles,
+    string LastMajorEvent,
+    string CallbackHint);

@@ -559,6 +559,81 @@ public sealed class ChronicleStore : IDisposable
         }
     }
 
+    public HistoricalContextRecord QueryHistoricalContext(string? nodeId, string? factionKey, string? kindHint = null)
+    {
+        string cleanNode = ChronicleSanitize.CleanId(nodeId);
+        string cleanFac = ChronicleSanitize.Clean(factionKey, 128);
+        if (cleanNode.Length == 0 && cleanFac.Length == 0)
+            return new HistoricalContextRecord(0, 0, 0, 0, 0, string.Empty, string.Empty);
+
+        lock (_gate)
+        {
+            ThrowIfDisposed();
+            var events = QueryEvents(new ChronicleQuery(
+                Stream: null,
+                Faction: cleanFac.Length > 0 ? cleanFac : null,
+                NodeId: cleanNode.Length > 0 ? cleanNode : null,
+                Limit: ChronicleLimits.MaxQueryLimit));
+
+            int sieges = 0, falls = 0, famines = 0, raids = 0;
+            string lastMajor = string.Empty;
+            string placeLabel = string.Empty;
+
+            foreach (var ev in events)
+            {
+                if (placeLabel.Length == 0 && ev.PlaceName.Length > 0) placeLabel = ev.PlaceName;
+                if (lastMajor.Length == 0 && ev.Importance >= 2 && ev.Text.Length > 0) lastMajor = ev.Text;
+
+                string k = ev.Kind.ToLowerInvariant();
+                if (k.Contains("siege_began") || k == "war.siege" || k == "siege") sieges++;
+                else if (k.Contains("fall") || k.Contains("fell") || k.Contains("capture") || k.Contains("took")) falls++;
+                else if (k.Contains("famine")) famines++;
+                else if (k.Contains("raid")) raids++;
+            }
+
+            int battles = 0;
+            if (cleanFac.Length > 0)
+                battles = QueryBattles(enemy: cleanFac, limit: 50).Count;
+            else if (cleanNode.Length > 0)
+            {
+                var allB = QueryBattles(limit: 50);
+                foreach (var b in allB)
+                    if (string.Equals(b.NodeId, cleanNode, StringComparison.OrdinalIgnoreCase)
+                        || (placeLabel.Length > 0 && string.Equals(b.PlaceName, placeLabel, StringComparison.OrdinalIgnoreCase)))
+                        battles++;
+            }
+
+            string target = placeLabel.Length > 0 ? placeLabel : (cleanFac.Length > 0 ? cleanFac : cleanNode);
+            string hint = BuildCallbackHint(kindHint, target, sieges, falls, famines, raids, battles);
+            return new HistoricalContextRecord(sieges, falls, famines, raids, battles, lastMajor, hint);
+        }
+    }
+
+    private static string BuildCallbackHint(string? kindHint, string target, int sieges, int falls, int famines, int raids, int battles)
+    {
+        if (target.Length == 0) return string.Empty;
+        string kh = (kindHint ?? string.Empty).ToLowerInvariant();
+        if (kh.Contains("siege") && sieges >= 1) return $"{Ordinal(sieges + 1)} Siege of {target}";
+        if ((kh.Contains("fall") || kh.Contains("fell")) && falls >= 1) return $"{Ordinal(falls + 1)} Fall of {target}";
+        if (kh.Contains("famine") && famines >= 1) return $"{Ordinal(famines + 1)} Famine at {target}";
+        if (kh.Contains("raid") && raids >= 1) return $"{Ordinal(raids + 1)} Raid on {target}";
+
+        // Fallback when no kindHint matches: highlight the strongest recurring history.
+        if (sieges >= 2) return $"{Ordinal(sieges)} Siege of {target}";
+        if (famines >= 2) return $"{Ordinal(famines)} Famine at {target}";
+        if (falls >= 2) return $"{Ordinal(falls)} Fall of {target}";
+        if (battles >= 2) return $"{Ordinal(battles)} Clash at {target}";
+        return string.Empty;
+    }
+
+    private static string Ordinal(int n)
+    {
+        if (n <= 0) return "1st";
+        int mod100 = n % 100;
+        if (mod100 is >= 11 and <= 13) return $"{n}th";
+        return (n % 10) switch { 1 => $"{n}st", 2 => $"{n}nd", 3 => $"{n}rd", _ => $"{n}th" };
+    }
+
     public ChronicleStats GetStats(long droppedWrites = 0)
     {
         lock (_gate)

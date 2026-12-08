@@ -9,9 +9,10 @@ namespace PZA.Chronicle.Meitou;
 /// </summary>
 public static class ChronicleApi
 {
-    public const int Version = 3;
+    public const int Version = 4;
     public const string SidecarFileName = "pza.chronicle.db";
     private static long s_extSeq;
+    private static HallOfFameStore? s_hall;
 
     private static readonly object s_lock = new();
     private static AsyncChronicleWriter? s_writer;
@@ -536,4 +537,135 @@ public static class ChronicleApi
     public static IReadOnlyList<IReadOnlyDictionary<string, object>> FactionHistory(
         string factionKey, double? sinceHours = null, int limit = 30)
         => Events(stream: null, faction: factionKey, nodeId: null, sinceHours: sinceHours, minImportance: 0, limit: limit);
+
+    // --- Historical callbacks for Composer / TWR & Cross-Save Hall of Fame (ChronicleApi v4) ---
+
+    /// <summary>
+    /// Returns historical context (prior sieges, falls, famines, raids, battles, and an ordinal callback hint like
+    /// <c>"2nd Siege of Stack"</c>) for narrative callbacks in Composer, TWR, or NarkOS.
+    /// </summary>
+    public static IReadOnlyDictionary<string, object> HistoricalContext(
+        string? nodeId, string? factionKey = null, string? kindHint = null)
+    {
+        try
+        {
+            AsyncChronicleWriter? writer;
+            lock (s_lock) writer = s_writer;
+            if (writer == null)
+                return new Dictionary<string, object> { ["CallbackHint"] = string.Empty };
+
+            var h = writer.Store.QueryHistoricalContext(nodeId, factionKey, kindHint);
+            return new Dictionary<string, object>
+            {
+                ["PriorSieges"] = h.PriorSieges,
+                ["PriorFalls"] = h.PriorFalls,
+                ["PriorFamines"] = h.PriorFamines,
+                ["PriorRaids"] = h.PriorRaids,
+                ["PriorBattles"] = h.PriorBattles,
+                ["LastMajorEvent"] = h.LastMajorEvent,
+                ["CallbackHint"] = h.CallbackHint
+            };
+        }
+        catch
+        {
+            return new Dictionary<string, object> { ["CallbackHint"] = string.Empty };
+        }
+    }
+
+    /// <summary>
+    /// Exports a character's biography + titles from the active save into the cross-save Hall of Fame (<c>universe.db</c>),
+    /// compound-keyed by <c>(PlaythroughId, BioId)</c> so forked saves never collide.
+    /// </summary>
+    public static bool ExportLegend(string characterName, string epitaph = "")
+    {
+        try
+        {
+            AsyncChronicleWriter? writer;
+            HallOfFameStore hall;
+            lock (s_lock)
+            {
+                writer = s_writer;
+                if (writer == null) return false;
+                hall = s_hall ??= writer.Store.IsInMemory
+                    ? HallOfFameStore.CreateInMemory()
+                    : new HallOfFameStore(HallOfFameStore.DefaultUniversePath());
+            }
+
+            var bio = writer.Store.FindBiographyByName(characterName);
+            if (bio == null) return false;
+            var stats = writer.Store.GetStats();
+            var titles = writer.Store.QueryBiographyTitles(bio.Name);
+            string pid = string.IsNullOrEmpty(stats.PlaythroughId) ? "unknown" : stats.PlaythroughId;
+
+            var legend = new LegendRecord(
+                Id: $"{pid}:{bio.Id}",
+                PlaythroughId: pid,
+                BioId: bio.Id,
+                Name: bio.Name,
+                Epithet: bio.Epithet,
+                FactionKey: bio.FactionKey,
+                Rank: bio.Rank,
+                Kills: bio.Kills,
+                KosDealt: bio.KosDealt,
+                LimbsRemoved: bio.LimbsRemoved,
+                Fights: bio.Fights,
+                Merit: bio.Merit,
+                Renown: bio.Renown,
+                BiggestHit: bio.BiggestHit,
+                BiggestHitOn: bio.BiggestHitOn,
+                AliveAtExport: bio.Alive,
+                ExportedDay: ChronicleSanitize.DayFromHours(stats.LastGameHours),
+                Epitaph: epitaph ?? string.Empty,
+                Titles: titles.ToArray());
+
+            return hall.UpsertLegend(legend);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Reads top immortalized legends across all playthroughs from <c>universe.db</c>.</summary>
+    public static IReadOnlyList<IReadOnlyDictionary<string, object>> Legends(int limit = 20, string? faction = null)
+    {
+        try
+        {
+            HallOfFameStore hall;
+            lock (s_lock)
+            {
+                hall = s_hall ??= (s_writer?.Store.IsInMemory == true
+                    ? HallOfFameStore.CreateInMemory()
+                    : new HallOfFameStore(HallOfFameStore.DefaultUniversePath()));
+            }
+
+            var rows = hall.QueryLegends(limit, faction);
+            var result = new List<IReadOnlyDictionary<string, object>>(rows.Count);
+            foreach (var l in rows)
+            {
+                result.Add(new Dictionary<string, object>
+                {
+                    ["Id"] = l.Id,
+                    ["PlaythroughId"] = l.PlaythroughId,
+                    ["Name"] = l.Name,
+                    ["Epithet"] = l.Epithet,
+                    ["FactionKey"] = l.FactionKey,
+                    ["Rank"] = l.Rank,
+                    ["Kills"] = l.Kills,
+                    ["KosDealt"] = l.KosDealt,
+                    ["Fights"] = l.Fights,
+                    ["Merit"] = l.Merit,
+                    ["Renown"] = l.Renown,
+                    ["AliveAtExport"] = l.AliveAtExport,
+                    ["ExportedDay"] = l.ExportedDay,
+                    ["Epitaph"] = l.Epitaph
+                });
+            }
+            return result;
+        }
+        catch
+        {
+            return [];
+        }
+    }
 }
