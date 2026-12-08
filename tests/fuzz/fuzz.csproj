@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- PZA's Chronicle: fuzz harness (author PZA, GPLv3 or later). Never shipped. -->
+  <Import Project="..\..\..\PZAMeitouUi\fuzz\fuzz.props" />
+  <ItemGroup>
+    <PackageReference Include="LiteDB" Version="5.0.21" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\Chronicle.Core\**\*.cs" Exclude="..\..\Chronicle.Core\bin\**;..\..\Chronicle.Core\obj\**" Link="Core\%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

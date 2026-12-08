@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="Chronicle.Core/Chronicle.Core.csproj" />
+  <Project Path="Chronicle.Meitou/Chronicle.Meitou.csproj" />
+  <Project Path="Chronicle.Tests/Chronicle.Tests.csproj" />
+</Solution>

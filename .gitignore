@@ -1,0 +1,10 @@
+bin/
+obj/
+out/
+.vs/
+*.user
+*.suo
+*.db
+*-log.db
+*.tmp
+Chronicle.Meitou/local.props

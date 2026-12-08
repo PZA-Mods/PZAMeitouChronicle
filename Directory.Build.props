@@ -1,0 +1,22 @@
+<Project>
+  <!-- PZA's Chronicle for Meitou (author PZA, GPLv3 or later): shared build settings. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Deterministic>true</Deterministic>
+    <Authors>PZA</Authors>
+    <Company>PZA</Company>
+    <Product>PZA's Chronicle for Meitou</Product>
+    <Copyright>PZA, GPLv3 or later</Copyright>
+    <PathMap>$(MSBuildThisFileDirectory)=PZAMeitouChronicle/</PathMap>
+  </PropertyGroup>
+
+  <!-- The mod's version lives in Chronicle.Meitou/meitou.json so manifest and assembly never disagree. -->
+  <PropertyGroup Condition="Exists('$(MSBuildThisFileDirectory)Chronicle.Meitou/meitou.json')">
+    <ModManifestText>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)Chronicle.Meitou/meitou.json'))</ModManifestText>
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($(ModManifestText), '"version"\s*:\s*"([^"]+)"').Groups[1].Value)</Version>
+  </PropertyGroup>
+</Project>

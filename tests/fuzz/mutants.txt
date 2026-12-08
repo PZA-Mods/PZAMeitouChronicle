@@ -1,0 +1,43 @@
+# PZA's Chronicle: known bugs the fuzz harness must catch (PZAMeitouUi\fuzz\mutate.py). Author: PZA.
+# Header: ID | file from the folder that holds the repos | fuzz targets to run | what it plants
+
+@@ CH-magic | PZAMeitouChronicle\Chronicle.Core\ChronicleCheckpoint.cs | chronicle.checkpoint | wrong checkpoint magic accepted
+<<<
+        if (magic != Magic)
+            throw new InvalidDataException($"Unexpected chronicle checkpoint magic 0x{magic:X8}.");
+===
+        if (magic == 0)
+            throw new InvalidDataException($"Unexpected chronicle checkpoint magic 0x{magic:X8}.");
+>>>
+
+@@ CH-maxbytes | PZAMeitouChronicle\Chronicle.Core\ChronicleCheckpoint.cs | chronicle.checkpoint | oversized checkpoint accepted
+<<<
+            if (total > maxBytes)
+                throw new InvalidDataException($"Chronicle checkpoint exceeds {maxBytes} bytes.");
+===
+            if (total < 0)
+                throw new InvalidDataException($"Chronicle checkpoint exceeds {maxBytes} bytes.");
+>>>
+
+@@ CH-nan | PZAMeitouChronicle\Chronicle.Core\ChronicleModels.cs | chronicle.sanitize | NaN passes NonNegativeFinite
+<<<
+    public static double NonNegativeFinite(double value, double fallback = 0.0)
+        => double.IsFinite(value) && value >= 0.0 ? value : fallback;
+===
+    public static double NonNegativeFinite(double value, double fallback = 0.0)
+        => value >= 0.0 ? value : fallback;
+>>>
+
+@@ CH-imp | PZAMeitouChronicle\Chronicle.Core\ChronicleStore.cs | chronicle.store | Importance not clamped to 0..3
+<<<
+            ["Importance"] = ChronicleSanitize.Clamp(ev.Importance, 0, 3),
+===
+            ["Importance"] = ev.Importance,
+>>>
+
+@@ CH-sort | PZAMeitouChronicle\Chronicle.Core\ChronicleStore.cs | chronicle.store | query events sorted ascending instead of descending
+<<<
+                int cmp = b.GameHours.CompareTo(a.GameHours);
+===
+                int cmp = a.GameHours.CompareTo(b.GameHours);
+>>>
