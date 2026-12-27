@@ -1,5 +1,7 @@
 # PZA's Chronicle for Meitou (`pza.chronicle`)
 
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/V1V52D7I3O)
+
 **Author:** PZA  
 **License:** GPLv3 or later (bundles LiteDB, MIT — see `NOTICES.md`)
 
